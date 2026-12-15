@@ -6,7 +6,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const isWifiPage = document.getElementById("ssid") !== null;
 
   /* ==================================================
-     ENHANCE GENERATOR UI AUTOMATICALLY (STUDIO CONTROLS)
+     STUDIO LAYOUT ENHANCER (GENERATOR PAGES)
   ================================================== */
   let fgInput = null;
   let bgInput = null;
@@ -18,7 +18,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const outputBox = document.getElementById("qr-output");
 
   if (generatorCard && downloadBtn && outputBox) {
-    // Wrap existing inputs into left column and preview/actions into right column
     const controlsDiv = document.querySelector(".generator-controls");
     const inputsCol = document.createElement("div");
     inputsCol.className = "studio-inputs";
@@ -26,14 +25,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const previewCol = document.createElement("div");
     previewCol.className = "studio-preview-col";
 
-    // Move existing form elements into inputsCol
     Array.from(generatorCard.children).forEach((child) => {
       if (child !== controlsDiv && child !== outputBox) {
         inputsCol.appendChild(child);
       }
     });
 
-    // Add Color Customizer to inputsCol
     const colorRow = document.createElement("div");
     colorRow.className = "custom-row";
     colorRow.innerHTML = `
@@ -48,7 +45,6 @@ document.addEventListener("DOMContentLoaded", () => {
     `;
     inputsCol.appendChild(colorRow);
 
-    // Add Share Button (great for Mobile WhatsApp sharing)
     shareBtn = document.createElement("button");
     shareBtn.id = "share-btn";
     shareBtn.type = "button";
@@ -56,7 +52,6 @@ document.addEventListener("DOMContentLoaded", () => {
     shareBtn.disabled = true;
     controlsDiv.appendChild(shareBtn);
 
-    // Add Printable Standee Button on UPI page
     if (isUpiPage) {
       standeeBtn = document.createElement("button");
       standeeBtn.id = "standee-btn";
@@ -78,7 +73,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   /* ==================================================
-     COMMON HIGH-RES QR RENDER FUNCTION
+     COMMON HIGH-RES QR RENDERER
   ================================================== */
   function renderQR(text, setCanvas) {
     if (!text) {
@@ -90,24 +85,20 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     if (typeof QRCode === "undefined") {
-      outputBox.innerHTML = `<p class="qr-placeholder">QR engine loading...</p>`;
+      outputBox.innerHTML = `<p class="qr-placeholder">QR library failed to load. Check connection and refresh.</p>`;
       return;
     }
 
     const darkColor = fgInput ? fgInput.value : "#000000";
     const lightColor = bgInput ? bgInput.value : "#ffffff";
 
-    // Render at 600px internally for crisp print quality, scaled smoothly via CSS
     QRCode.toCanvas(
       text,
       {
         width: 600,
         margin: 2,
         errorCorrectionLevel: "H",
-        color: {
-          dark: darkColor,
-          light: lightColor
-        }
+        color: { dark: darkColor, light: lightColor }
       },
       (err, canvas) => {
         if (err) {
@@ -144,11 +135,7 @@ document.addEventListener("DOMContentLoaded", () => {
           const file = new File([blob], `${filenamePrefix}_qscan.png`, { type: "image/png" });
           if (navigator.canShare && navigator.canShare({ files: [file] })) {
             try {
-              await navigator.share({
-                title: shareTitle,
-                text: "Generated free on qscan.in",
-                files: [file]
-              });
+              await navigator.share({ title: shareTitle, files: [file] });
             } catch (e) {}
           } else {
             downloadBtn.click();
@@ -159,7 +146,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   /* ==================================================
-     1. TEXT / URL QR GENERATOR
+     1. TEXT / URL GENERATOR
   ================================================== */
   if (isGeneratorPage) {
     const input = document.getElementById("qr-text");
@@ -178,7 +165,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   /* ==================================================
-     2. WHATSAPP QR GENERATOR (AUTO +91 FOR INDIA)
+     2. WHATSAPP GENERATOR (+91 AUTO-PREFIX)
   ================================================== */
   if (isWhatsappPage) {
     const phone = document.getElementById("phone");
@@ -197,11 +184,7 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
 
-      // Automatically prepend India +91 if a 10-digit mobile number is entered
-      if (digits.length === 10) {
-        digits = `91${digits}`;
-      }
-
+      if (digits.length === 10) digits = `91${digits}`;
       let waUrl = `https://wa.me/${digits}`;
       if (msg) waUrl += `?text=${encodeURIComponent(msg)}`;
 
@@ -216,7 +199,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   /* ==================================================
-     3. NPCI-COMPLIANT UPI QR + PRINTABLE STANDEE GENERATOR
+     3. NPCI UPI GENERATOR + PRINT STANDEE
   ================================================== */
   if (isUpiPage) {
     const upi = document.getElementById("upi");
@@ -247,8 +230,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (am && Number(am) > 0) params.set("am", Number(am).toFixed(2));
       if (tn) params.set("tn", tn);
 
-      const upiUrl = `upi://pay?${params.toString()}`;
-      renderQR(upiUrl, (c) => (qrCanvas = c));
+      renderQR(`upi://pay?${params.toString()}`, (c) => (qrCanvas = c));
     };
 
     [upi, name, amount, note].forEach((el) => el.addEventListener("input", update));
@@ -256,7 +238,6 @@ document.addEventListener("DOMContentLoaded", () => {
     if (bgInput) bgInput.addEventListener("input", update);
     attachExportHandlers(() => qrCanvas, "upi_payment", "Pay via UPI");
 
-    // Generate Ready-to-Print Shop Payment Card (Client-Side Canvas)
     if (standeeBtn) {
       standeeBtn.onclick = () => {
         if (!qrCanvas) return;
@@ -265,11 +246,9 @@ document.addEventListener("DOMContentLoaded", () => {
         card.height = 1280;
         const ctx = card.getContext("2d");
 
-        // White Card Background
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(0, 0, card.width, card.height);
 
-        // Top Navy Header
         ctx.fillStyle = "#0b0f19";
         ctx.fillRect(0, 0, card.width, 210);
 
@@ -282,14 +261,254 @@ document.addEventListener("DOMContentLoaded", () => {
         ctx.font = "600 30px sans-serif";
         ctx.fillText("GPay  •  PhonePe  •  Paytm  •  BHIM", card.width / 2, 165);
 
-        // Merchant Name
         const merchant = name.value.trim() || "Accepted Here";
         ctx.fillStyle = "#0f172a";
         ctx.font = "bold 48px sans-serif";
         ctx.fillText(merchant, card.width / 2, 300);
 
-        // Draw High-Res QR Code
         ctx.drawImage(qrCanvas, 175, 350, 550, 550);
+
+        ctx.fillStyle = "#334155";
+        ctx.font = "600 34px monospace";
+        ctx.fillText(`UPI ID: ${upi.value.trim()}`, card.width / 2, 975);
+
+        if (amount.value.trim() && Number(amount.value) > 0) {
+          ctx.fillStyle = "#16a34a";
+          ctx.font = "bold 46px sans-serif";
+          ctx.fillText(`Amount: ₹${Number(amount.value).toFixed(2)}`, card.width / 2, 1055);
+        }
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "26px sans-serif";
+        ctx.fillText("Powered by Qscan.in — 100% Free & Private", card.width / 2, 1210);
+
+        const link = document.createElement("a");
+        link.download = `upi_standee_${upi.value.trim()}.png`;
+        link.href = card.toDataURL("image/png");
+        link.click();
+      };
+    }
+  }
+
+  /* ==================================================
+     4. WIFI GENERATOR
+  ================================================== */
+  if (isWifiPage) {
+    const ssid = document.getElementById("ssid");
+    const password = document.getElementById("password");
+    const security = document.getElementById("security");
+    let qrCanvas = null;
+
+    const escapeWifi = (str) => str.replace(/([\\;,:"])/g, "\\$1");
+
+    const update = () => {
+      const s = ssid.value.trim();
+      const p = password.value;
+      const t = security.value;
+
+      if (!s) {
+        qrCanvas = null;
+        outputBox.innerHTML = `<p class="qr-placeholder">Enter WiFi Network Name</p>`;
+        downloadBtn.disabled = true;
+        if (shareBtn) shareBtn.disabled = true;
+        return;
+      }
+
+      let wifiString = `WIFI:T:${t};S:${escapeWifi(s)};`;
+      if (t !== "nopass") wifiString += `P:${escapeWifi(p)};`;
+      wifiString += ";";
+
+      renderQR(wifiString, (c) => (qrCanvas = c));
+    };
+
+    ssid.addEventListener("input", update);
+    password.addEventListener("input", update);
+    security.addEventListener("change", update);
+    if (fgInput) fgInput.addEventListener("input", update);
+    if (bgInput) bgInput.addEventListener("input", update);
+    attachExportHandlers(() => qrCanvas, "wifi_qr", "Connect to WiFi");
+  }
+
+  /* ==================================================
+     5. SCANNER (CAMERA + GALLERY + CTRL+V PASTE)
+  ================================================== */
+  if (isScannerPage) {
+    const previewId = "preview";
+    const flipBtn = document.getElementById("flip-btn");
+    const uploadBtn = document.getElementById("upload-btn");
+    const fileInput = document.getElementById("file-input");
+    const torchBtn = document.getElementById("torch-btn");
+    const popup = document.getElementById("result-popup");
+    const closePopupBtn = document.getElementById("close-popup");
+    const resultText = document.getElementById("result-text");
+    const copyBtn = document.getElementById("copy-btn");
+
+    let qrScanner = null;
+    let cameras = [];
+    let currentCam = 0;
+    let torchOn = false;
+
+    function isURL(text) {
+      return /^https?:\/\//i.test(text);
+    }
+
+    function showPopup(text) {
+      if (!popup || !resultText) return;
+      if (navigator.vibrate) navigator.vibrate(100);
+
+      resultText.innerHTML = "";
+      if (isURL(text)) {
+        const link = document.createElement("a");
+        link.href = text;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = text;
+        resultText.appendChild(link);
+      } else {
+        resultText.textContent = text;
+      }
+
+      if (copyBtn) {
+        copyBtn.disabled = false;
+        copyBtn.innerHTML = "📋 Copy";
+        copyBtn.style.background = "";
+      }
+      popup.classList.remove("hidden");
+    }
+
+    if (closePopupBtn) {
+      closePopupBtn.onclick = () => popup.classList.add("hidden");
+    }
+
+    if (copyBtn) {
+      copyBtn.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(resultText.textContent);
+          copyBtn.innerHTML = "✓ Copied";
+          copyBtn.style.background = "#28c76f";
+          setTimeout(() => {
+            copyBtn.innerHTML = "📋 Copy";
+            copyBtn.style.background = "";
+          }, 2000);
+        } catch (err) {}
+      };
+    }
+
+    async function applyCameraFocus() {
+      if (!qrScanner) return;
+      try {
+        const track = qrScanner.getRunningTrack();
+        const caps = track?.getCapabilities ? track.getCapabilities() : {};
+        if (caps.focusMode && caps.focusMode.includes("continuous")) {
+          await track.applyConstraints({ advanced: [{ focusMode: "continuous" }] });
+        }
+      } catch (e) {}
+    }
+
+    async function startScanner(cameraIndex = null) {
+      try {
+        if (typeof Html5Qrcode === "undefined") {
+          console.error("Qscan: Html5Qrcode library missing.");
+          return;
+        }
+        if (!cameras.length) cameras = await Html5Qrcode.getCameras();
+        if (!cameras.length) return;
+
+        if (cameraIndex !== null) {
+          currentCam = cameraIndex;
+        } else {
+          const backIdx = cameras.findIndex((cam) =>
+            /back|rear|environment/i.test(cam.label || "")
+          );
+          currentCam = backIdx !== -1 ? backIdx : cameras.length - 1;
+        }
+
+        if (!qrScanner) qrScanner = new Html5Qrcode(previewId);
+
+        await qrScanner.start(
+          { deviceId: { exact: cameras[currentCam].id } },
+          { fps: 15, qrbox: { width: 250, height: 250 } },
+          (decodedText) => showPopup(decodedText),
+          () => {}
+        );
+        await applyCameraFocus();
+      } catch (err) {
+        console.warn("Camera unavailable or permission denied:", err);
+      }
+    }
+
+    startScanner();
+
+    if (torchBtn) {
+      torchBtn.onclick = async () => {
+        if (!qrScanner) return;
+        try {
+          const track = qrScanner.getRunningTrack();
+          const caps = track?.getCapabilities ? track.getCapabilities() : {};
+          if (!caps.torch) {
+            torchBtn.textContent = "⚠️ No Flash";
+            setTimeout(() => (torchBtn.textContent = "🔦"), 1500);
+            return;
+          }
+          torchOn = !torchOn;
+          await track.applyConstraints({ advanced: [{ torch: torchOn }] });
+          torchBtn.textContent = torchOn ? "💡 On" : "🔦";
+        } catch (err) {
+          torchOn = false;
+        }
+      };
+    }
+
+    if (flipBtn) {
+      flipBtn.onclick = async () => {
+        if (!qrScanner || cameras.length < 2) return;
+        torchOn = false;
+        if (torchBtn) torchBtn.textContent = "🔦";
+        await qrScanner.stop();
+        currentCam = (currentCam + 1) % cameras.length;
+        await startScanner(currentCam);
+      };
+    }
+
+    async function decodeImageFile(file) {
+      if (!file || typeof Html5Qrcode === "undefined") return;
+      const tempId = "qscan-temp-scanner";
+      const tempEl = document.createElement("div");
+      tempEl.id = tempId;
+      tempEl.style.display = "none";
+      document.body.appendChild(tempEl);
+
+      const html5Temp = new Html5Qrcode(tempId);
+      try {
+        const result = await html5Temp.scanFile(file, false);
+        showPopup(result);
+      } catch (err) {
+        showPopup("No QR or Barcode detected in image");
+      } finally {
+        try { await html5Temp.clear(); } catch (e) {}
+        tempEl.remove();
+      }
+    }
+
+    if (uploadBtn && fileInput) {
+      uploadBtn.onclick = () => fileInput.click();
+      fileInput.onchange = async (e) => {
+        await decodeImageFile(e.target.files[0]);
+        fileInput.value = "";
+      };
+    }
+
+    window.addEventListener("paste", async (e) => {
+      const item = Array.from(e.clipboardData?.items || []).find((i) =>
+        i.type.startsWith("image/")
+      );
+      if (item) {
+        await decodeImageFile(item.getAsFile());
+      }
+    });
+  }
+});
+5, 350, 550, 550);
 
         // UPI ID & Optional Fixed Amount
         ctx.fillStyle = "#334155";
