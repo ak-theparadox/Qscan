@@ -329,8 +329,8 @@ document.addEventListener("DOMContentLoaded", () => {
     attachExportHandlers(() => qrCanvas, "wifi_qr", "Connect to WiFi");
   }
 
-  /* ==================================================
-     5. SCANNER (CAMERA + GALLERY + CTRL+V PASTE)
+    /* ==================================================
+     5. SCANNER (CAMERA + RELIABLE FRONT/BACK FLIP + PASTE)
   ================================================== */
   if (isScannerPage) {
     const previewId = "preview";
@@ -345,7 +345,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
     let qrScanner = null;
     let cameras = [];
-    let currentCam = 0;
+    let currentCamIndex = 0;
+    let currentFacingMode = "environment"; // "environment" = back, "user" = front
+    let isSwitching = false;
     let torchOn = false;
 
     function isURL(text) {
@@ -405,35 +407,69 @@ document.addEventListener("DOMContentLoaded", () => {
       } catch (e) {}
     }
 
-    async function startScanner(cameraIndex = null) {
+    async function stopScannerSafely() {
+      if (!qrScanner) return;
+      try {
+        if (qrScanner.isScanning) {
+          await qrScanner.stop();
+        }
+        await qrScanner.clear();
+      } catch (e) {
+        console.warn("Qscan: Stop cleanup warning:", e);
+      }
+    }
+
+    async function startScanner(useDeviceId = false) {
       try {
         if (typeof Html5Qrcode === "undefined") {
           console.error("Qscan: Html5Qrcode library missing.");
           return;
         }
-        if (!cameras.length) cameras = await Html5Qrcode.getCameras();
-        if (!cameras.length) return;
 
-        if (cameraIndex !== null) {
-          currentCam = cameraIndex;
-        } else {
-          const backIdx = cameras.findIndex((cam) =>
-            /back|rear|environment/i.test(cam.label || "")
-          );
-          currentCam = backIdx !== -1 ? backIdx : cameras.length - 1;
+        if (!qrScanner) {
+          qrScanner = new Html5Qrcode(previewId);
         }
 
-        if (!qrScanner) qrScanner = new Html5Qrcode(previewId);
+        const config = {
+          fps: 15,
+          qrbox: { width: 250, height: 250 }
+        };
 
-        await qrScanner.start(
-          { deviceId: { exact: cameras[currentCam].id } },
-          { fps: 15, qrbox: { width: 250, height: 250 } },
-          (decodedText) => showPopup(decodedText),
-          () => {}
-        );
+        if (useDeviceId && cameras.length > 0) {
+          await qrScanner.start(
+            { deviceId: { exact: cameras[currentCamIndex].id } },
+            config,
+            (decodedText) => showPopup(decodedText),
+            () => {}
+          );
+        } else {
+          await qrScanner.start(
+            { facingMode: currentFacingMode },
+            config,
+            (decodedText) => showPopup(decodedText),
+            () => {}
+          );
+        }
+
+        // Mirror preview only when using front selfie camera
+        const videoEl = document.querySelector("#preview video");
+        if (videoEl) {
+          videoEl.style.transform = currentFacingMode === "user" ? "scaleX(-1)" : "none";
+        }
+
         await applyCameraFocus();
       } catch (err) {
-        console.warn("Camera unavailable or permission denied:", err);
+        // Fallback to enumerated deviceId if facingMode constraint is rejected
+        if (!useDeviceId) {
+          try {
+            if (!cameras.length) cameras = await Html5Qrcode.getCameras();
+            if (cameras.length) {
+              await startScanner(true);
+            }
+          } catch (fallbackErr) {
+            console.warn("Camera unavailable:", fallbackErr);
+          }
+        }
       }
     }
 
@@ -441,7 +477,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (torchBtn) {
       torchBtn.onclick = async () => {
-        if (!qrScanner) return;
+        if (!qrScanner || !qrScanner.isScanning) return;
         try {
           const track = qrScanner.getRunningTrack();
           const caps = track?.getCapabilities ? track.getCapabilities() : {};
@@ -461,12 +497,45 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (flipBtn) {
       flipBtn.onclick = async () => {
-        if (!qrScanner || cameras.length < 2) return;
-        torchOn = false;
-        if (torchBtn) torchBtn.textContent = "🔦";
-        await qrScanner.stop();
-        currentCam = (currentCam + 1) % cameras.length;
-        await startScanner(currentCam);
+        if (isSwitching) return;
+        isSwitching = true;
+        flipBtn.disabled = true;
+        const originalLabel = flipBtn.textContent;
+        flipBtn.textContent = "Switching...";
+
+        try {
+          torchOn = false;
+          if (torchBtn) torchBtn.textContent = "🔦";
+
+          await stopScannerSafely();
+          // Brief delay so mobile OS releases the camera hardware lock
+          await new Promise((r) => setTimeout(r, 250));
+
+          if (!cameras.length) {
+            try {
+              cameras = await Html5Qrcode.getCameras();
+            } catch (e) {}
+          }
+
+          const hasFront = cameras.some((c) => /front|user|selfie/i.test(c.label || ""));
+          const hasBack = cameras.some((c) => /back|rear|environment/i.test(c.label || ""));
+
+          if (hasFront && hasBack) {
+            currentFacingMode = currentFacingMode === "environment" ? "user" : "environment";
+            await startScanner(false);
+          } else if (cameras.length > 1) {
+            currentCamIndex = (currentCamIndex + 1) % cameras.length;
+            await startScanner(true);
+          } else {
+            // Single camera device fallback
+            currentFacingMode = currentFacingMode === "environment" ? "user" : "environment";
+            await startScanner(false);
+          }
+        } finally {
+          flipBtn.textContent = originalLabel;
+          flipBtn.disabled = false;
+          isSwitching = false;
+        }
       };
     }
 
@@ -507,4 +576,3 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
   }
-});
