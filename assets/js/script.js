@@ -198,7 +198,7 @@ document.addEventListener("DOMContentLoaded", () => {
     attachExportHandlers(() => qrCanvas, "whatsapp_qr", "Chat on WhatsApp");
   }
 
-  /* ==================================================
+    /* ==================================================
      3. NPCI MULTI-MODE UPI GENERATOR (LABNOL STYLE)
   ================================================== */
   if (isUpiPage) {
@@ -580,7 +580,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   /* ==================================================
-     5. SCANNER (CAMERA + RELIABLE FRONT/BACK FLIP + PASTE)
+     5. SCANNER (CAMERA + FLIP + ZOOM + PASTE)
   ================================================== */
   if (isScannerPage) {
     const previewId = "preview";
@@ -588,6 +588,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const uploadBtn = document.getElementById("upload-btn");
     const fileInput = document.getElementById("file-input");
     const torchBtn = document.getElementById("torch-btn");
+    const zoomBtn = document.getElementById("zoom-btn");
     const popup = document.getElementById("result-popup");
     const closePopupBtn = document.getElementById("close-popup");
     const resultText = document.getElementById("result-text");
@@ -599,6 +600,8 @@ document.addEventListener("DOMContentLoaded", () => {
     let currentFacingMode = "environment"; // "environment" = back, "user" = front
     let isSwitching = false;
     let torchOn = false;
+    let zoomLevel = 1;
+    let maxZoom = 1;
 
     function isURL(text) {
       return /^https?:\/\//i.test(text);
@@ -653,6 +656,17 @@ document.addEventListener("DOMContentLoaded", () => {
         const caps = track?.getCapabilities ? track.getCapabilities() : {};
         if (caps.focusMode && caps.focusMode.includes("continuous")) {
           await track.applyConstraints({ advanced: [{ focusMode: "continuous" }] });
+        }
+
+        if (zoomBtn) {
+          if (caps.zoom && caps.zoom.max > 1) {
+            maxZoom = Math.min(caps.zoom.max, 3);
+            zoomLevel = 1;
+            zoomBtn.textContent = "1× Zoom";
+            zoomBtn.hidden = false;
+          } else {
+            zoomBtn.hidden = true;
+          }
         }
       } catch (e) {}
     }
@@ -743,6 +757,24 @@ document.addEventListener("DOMContentLoaded", () => {
       };
     }
 
+    if (zoomBtn) {
+      zoomBtn.onclick = async () => {
+        if (!qrScanner || !qrScanner.isScanning) return;
+        try {
+          const track = qrScanner.getRunningTrack();
+          const caps = track?.getCapabilities ? track.getCapabilities() : {};
+          if (!caps.zoom || caps.zoom.max <= 1) return;
+
+          // Cycle 1× → 2× → 3× → 1× (capped at device maxZoom)
+          zoomLevel = zoomLevel >= maxZoom ? 1 : Math.min(zoomLevel + 1, maxZoom);
+          await track.applyConstraints({ advanced: [{ zoom: zoomLevel }] });
+          zoomBtn.textContent = `${zoomLevel}× Zoom`;
+        } catch (err) {
+          console.warn("Zoom not applied:", err);
+        }
+      };
+    }
+
     if (flipBtn) {
       flipBtn.onclick = async () => {
         if (isSwitching) return;
@@ -754,6 +786,8 @@ document.addEventListener("DOMContentLoaded", () => {
         try {
           torchOn = false;
           if (torchBtn) torchBtn.textContent = "🔦";
+          zoomLevel = 1;
+          if (zoomBtn) zoomBtn.hidden = true;
 
           await stopScannerSafely();
           await new Promise((r) => setTimeout(r, 250));
