@@ -198,7 +198,7 @@ document.addEventListener("DOMContentLoaded", () => {
     attachExportHandlers(() => qrCanvas, "whatsapp_qr", "Chat on WhatsApp");
   }
 
-    /* ==================================================
+  /* ==================================================
      3. NPCI MULTI-MODE UPI GENERATOR (LABNOL STYLE)
   ================================================== */
   if (isUpiPage) {
@@ -280,6 +280,30 @@ document.addEventListener("DOMContentLoaded", () => {
       return { error: "Enter payment details" };
     }
 
+    // Helper: calculate relative luminance contrast ratio (1:1 to 21:1)
+    function getContrastRatio(hex1, hex2) {
+      const toLum = (hex) => {
+        const clean = hex.replace("#", "");
+        const r = parseInt(clean.substr(0, 2), 16) / 255;
+        const g = parseInt(clean.substr(2, 2), 16) / 255;
+        const b = parseInt(clean.substr(4, 2), 16) / 255;
+        const lin = (c) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+        return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+      };
+      const l1 = toLum(hex1);
+      const l2 = toLum(hex2);
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    }
+
+    // Helper: lightweight debounce to keep typing smooth on mobile
+    function debounce(fn, delay = 180) {
+      let timer;
+      return (...args) => {
+        clearTimeout(timer);
+        timer = setTimeout(() => fn(...args), delay);
+      };
+    }
+
     function update() {
       const resolved = resolvePayeeAddress();
 
@@ -289,6 +313,264 @@ document.addEventListener("DOMContentLoaded", () => {
         currentDisplayId = "";
         outputBox.innerHTML = `<p class="qr-placeholder">${resolved.error}</p>`;
         downloadBtn.disabled = true;
+        if (shareBtn) shareBtn.disabled = true;
+        if (standeeBtn) standeeBtn.disabled = true;
+        if (uriWrap) uriWrap.classList.add("hidden");
+        return;
+      }
+
+      const pn = (nameInput?.value || "").trim();
+      const am = (amountInput?.value || "").trim();
+      const tn = (noteInput?.value || "").trim();
+
+      const params = new URLSearchParams();
+      params.set("pa", resolved.pa);
+      params.set("pn", pn || "Merchant");
+      params.set("cu", "INR");
+      if (am && Number(am) > 0) params.set("am", Number(am).toFixed(2));
+      if (tn) params.set("tn", tn);
+
+      currentUpiUrl = `upi://pay?${params.toString()}`;
+      currentDisplayId = resolved.display;
+
+      if (uriWrap && uriText) {
+        uriText.textContent = currentUpiUrl;
+        uriWrap.classList.remove("hidden");
+      }
+
+      // Live hint + contrast safety check
+      let hintText = `Live • ${resolved.display}`;
+      hintText += am && Number(am) > 0 ? ` • Fixed ₹${Number(am).toFixed(2)}` : " • Open amount";
+
+      const fg = fgInput?.value || "#000000";
+      const bg = bgInput?.value || "#ffffff";
+      const ratio = getContrastRatio(fg, bg);
+      const lowContrast = ratio < 3.5;
+
+      if (ratio < 1.2) {
+        hintText += " • ⚠️ Colors match — won't scan!";
+      } else if (lowContrast) {
+        hintText += " • ⚠️ Low contrast — may fail on phones";
+      }
+
+      renderQR(currentUpiUrl, (c) => {
+        qrCanvas = c;
+
+        const existingHint = outputBox.querySelector(".qr-live-hint");
+        if (existingHint) existingHint.remove();
+
+        const hintEl = document.createElement("div");
+        hintEl.className = "qr-live-hint";
+        hintEl.textContent = hintText;
+        hintEl.style.cssText =
+          "margin-top:10px;font-size:0.76rem;font-weight:600;color:" +
+          (lowContrast ? "#dc2626" : "#475569") +
+          ";background:" +
+          (lowContrast ? "#fef2f2" : "#f1f5f9") +
+          ";border:1px solid " +
+          (lowContrast ? "#fecaca" : "#e2e8f0") +
+          ";padding:5px 10px;border-radius:999px;max-width:100%;word-break:break-word;";
+        outputBox.appendChild(hintEl);
+      });
+    }
+
+    const debouncedUpdate = debounce(update, 180);
+
+    modeTabs.forEach((tab) => {
+      tab.addEventListener("click", () => {
+        activeMode = tab.dataset.mode;
+        modeTabs.forEach((t) => t.classList.toggle("active", t === tab));
+        Object.keys(modePanels).forEach((key) => {
+          if (modePanels[key]) {
+            modePanels[key].classList.toggle("hidden", key !== activeMode);
+          }
+        });
+        update();
+      });
+    });
+
+    if (copyUriBtn) {
+      copyUriBtn.onclick = async () => {
+        if (!currentUpiUrl) return;
+        try {
+          await navigator.clipboard.writeText(currentUpiUrl);
+          copyUriBtn.textContent = "Copied!";
+          setTimeout(() => (copyUriBtn.textContent = "Copy Link"), 1800);
+        } catch (e) {}
+      };
+    }
+
+    [upiInput, bankAccInput, bankIfscInput, mobileInput, aadhaarInput, nameInput, amountInput, noteInput]
+      .filter(Boolean)
+      .forEach((el) => el.addEventListener("input", debouncedUpdate));
+
+    if (fgInput) fgInput.addEventListener("input", debouncedUpdate);
+    if (bgInput) bgInput.addEventListener("input", debouncedUpdate);
+
+    attachExportHandlers(() => qrCanvas, "upi_payment", "Pay via UPI");
+
+    // Clean, Print-Friendly UPI Payment Card
+    if (standeeBtn) {
+      standeeBtn.onclick = () => {
+        if (!qrCanvas) return;
+
+        const card = document.createElement("canvas");
+        card.width = 900;
+        card.height = 1280;
+        const ctx = card.getContext("2d");
+
+        function roundRect(x, y, w, h, r) {
+          ctx.beginPath();
+          ctx.moveTo(x + r, y);
+          ctx.lineTo(x + w - r, y);
+          ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+          ctx.lineTo(x + w, y + h - r);
+          ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+          ctx.lineTo(x + r, y + h);
+          ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+          ctx.lineTo(x, y + r);
+          ctx.quadraticCurveTo(x, y, x + r, y);
+          ctx.closePath();
+        }
+
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillRect(0, 0, card.width, card.height);
+
+        ctx.fillStyle = "#ffffff";
+        roundRect(40, 40, card.width - 80, card.height - 80, 36);
+        ctx.fill();
+        ctx.strokeStyle = "#e2e8f0";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.fillStyle = "#2563eb";
+        roundRect(40, 40, card.width - 80, 18, 9);
+        ctx.fill();
+
+        ctx.fillStyle = "#64748b";
+        ctx.font = "600 24px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("SCAN & PAY WITH ANY UPI APP", card.width / 2, 130);
+
+        const merchant = (nameInput?.value || "").trim() || "Merchant Payment";
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "700 48px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+        ctx.fillText(merchant, card.width / 2, 205);
+
+        const amountVal = amountInput?.value.trim();
+        let qrTopY = 265;
+        if (amountVal && Number(amountVal) > 0) {
+          const amtText = `₹${Number(amountVal).toFixed(2)}`;
+          ctx.font = "700 36px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+          const pillW = Math.max(240, ctx.measureText(amtText).width + 72);
+          const pillX = (card.width - pillW) / 2;
+
+          ctx.fillStyle = "#ecfdf5";
+          roundRect(pillX, 232, pillW, 64, 32);
+          ctx.fill();
+          ctx.strokeStyle = "#a7f3d0";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          ctx.fillStyle = "#047857";
+          ctx.fillText(amtText, card.width / 2, 277);
+          qrTopY = 330;
+        }
+
+        const qrBoxSize = 540;
+        const qrBoxX = (card.width - qrBoxSize) / 2;
+        ctx.fillStyle = "#ffffff";
+        roundRect(qrBoxX, qrTopY, qrBoxSize, qrBoxSize, 28);
+        ctx.fill();
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        const qrPadding = 32;
+        ctx.drawImage(
+          qrCanvas,
+          qrBoxX + qrPadding,
+          qrTopY + qrPadding,
+          qrBoxSize - qrPadding * 2,
+          qrBoxSize - qrPadding * 2
+        );
+
+        const idY = qrTopY + qrBoxSize + 68;
+        ctx.fillStyle = "#1e293b";
+        ctx.font = "600 28px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillText(currentDisplayId, card.width / 2, idY);
+
+        const noteVal = (noteInput?.value || "").trim();
+        if (noteVal) {
+          ctx.fillStyle = "#64748b";
+          ctx.font = "500 24px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+          ctx.fillText(noteVal, card.width / 2, idY + 42);
+        }
+
+        const appsY = 1045;
+        ctx.strokeStyle = "#e2e8f0";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(140, appsY - 46);
+        ctx.lineTo(card.width - 140, appsY - 46);
+        ctx.stroke();
+
+        const apps = ["GPay", "PhonePe", "Paytm", "BHIM", "Amazon Pay"];
+        ctx.font = "600 21px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+        const gap = 14;
+        const chipWidths = apps.map((a) => ctx.measureText(a).width + 32);
+        const totalW = chipWidths.reduce((sum, w) => sum + w, 0) + gap * (apps.length - 1);
+        let curX = (card.width - totalW) / 2;
+
+        apps.forEach((app, i) => {
+          const w = chipWidths[i];
+          ctx.fillStyle = "#f1f5f9";
+          roundRect(curX, appsY - 22, w, 46, 23);
+          ctx.fill();
+          ctx.fillStyle = "#334155";
+          ctx.fillText(app, curX + w / 2, appsY + 8);
+          curX += w + gap;
+        });
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "500 22px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+        ctx.fillText("Created with qscan.in", card.width / 2, 1175);
+
+        const link = document.createElement("a");
+        link.download = "upi_card_qscan.png";
+        link.href = card.toDataURL("image/png");
+        link.click();
+      };
+    }
+  }
+
+  /* ==================================================
+     4. WIFI GENERATOR
+  ================================================== */
+  if (isWifiPage) {
+    const ssid = document.getElementById("ssid");
+    const password = document.getElementById("password");
+    const security = document.getElementById("security");
+    let qrCanvas = null;
+
+    const escapeWifi = (str) => str.replace(/([\\;,:"])/g, "\\$1");
+
+    const update = () => {
+      const s = ssid.value.trim();
+      const p = password.value;
+      const t = security.value;
+
+      if (!s) {
+        qrCanvas = null;
+        outputBox.innerHTML = `<p class="qr-placeholder">Enter WiFi Network Name</p>`;
+        downloadBtn.disabled = true;
+        if (shareBtn) shareBtn.disabled = true;
+        return;
+      }
+
+      let wifiString = `WIFI:T:${t};S:${escapeWifi(s)};`;
+      if (t !== "nopass") wifiString += `P:${escapeWifi(p)};`;
+    = true;
         if (shareBtn) shareBtn.disabled = true;
         if (standeeBtn) standeeBtn.disabled = true;
         if (uriWrap) uriWrap.classList.add("hidden");
