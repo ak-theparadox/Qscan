@@ -198,92 +198,286 @@ document.addEventListener("DOMContentLoaded", () => {
     attachExportHandlers(() => qrCanvas, "whatsapp_qr", "Chat on WhatsApp");
   }
 
-  /* ==================================================
-     3. NPCI UPI GENERATOR + PRINT STANDEE
+    /* ==================================================
+     3. NPCI MULTI-MODE UPI GENERATOR (LABNOL STYLE)
   ================================================== */
   if (isUpiPage) {
-    const upi = document.getElementById("upi");
-    const name = document.getElementById("name");
-    const amount = document.getElementById("amount");
-    const note = document.getElementById("note");
+    const modeTabs = document.querySelectorAll(".upi-tab");
+    const modePanels = {
+      vpa: document.getElementById("mode-vpa"),
+      bank: document.getElementById("mode-bank"),
+      mobile: document.getElementById("mode-mobile"),
+      aadhaar: document.getElementById("mode-aadhaar")
+    };
+
+    const upiInput = document.getElementById("upi");
+    const bankAccInput = document.getElementById("bank-acc");
+    const bankIfscInput = document.getElementById("bank-ifsc");
+    const mobileInput = document.getElementById("upi-mobile");
+    const aadhaarInput = document.getElementById("upi-aadhaar");
+
+    const nameInput = document.getElementById("name");
+    const amountInput = document.getElementById("amount");
+    const noteInput = document.getElementById("note");
+
+    const uriWrap = document.getElementById("upi-uri-wrap");
+    const uriText = document.getElementById("upi-uri-text");
+    const copyUriBtn = document.getElementById("upi-copy-btn");
+
+    const previewCol = document.querySelector(".studio-preview-col");
+    const appsNote = document.querySelector(".upi-apps-note");
+    if (previewCol && uriWrap) previewCol.appendChild(uriWrap);
+    if (previewCol && appsNote) previewCol.appendChild(appsNote);
+
+    let activeMode = "vpa";
     let qrCanvas = null;
+    let currentUpiUrl = "";
+    let currentDisplayId = "";
 
-    const update = () => {
-      const pa = upi.value.trim();
-      const pn = name.value.trim();
-      const am = amount.value.trim();
-      const tn = note.value.trim();
+    function resolvePayeeAddress() {
+      if (activeMode === "vpa") {
+        const vpa = (upiInput?.value || "").trim();
+        if (!vpa || !vpa.includes("@")) {
+          return { error: "Enter valid UPI ID (e.g. name@okicici)" };
+        }
+        return { pa: vpa, display: `UPI ID: ${vpa}` };
+      }
 
-      if (!pa || !pa.includes("@")) {
+      if (activeMode === "bank") {
+        const acc = (bankAccInput?.value || "").replace(/\D/g, "");
+        const ifsc = (bankIfscInput?.value || "").trim().toUpperCase();
+        if (acc.length < 6 || !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) {
+          return { error: "Enter valid account number & 11-char IFSC" };
+        }
+        return {
+          pa: `${acc}@${ifsc}.ifsc.npci`,
+          display: `A/C: ${acc} • IFSC: ${ifsc}`
+        };
+      }
+
+      if (activeMode === "mobile") {
+        const mobile = (mobileInput?.value || "").replace(/\D/g, "");
+        if (mobile.length !== 10) {
+          return { error: "Enter 10-digit mobile number" };
+        }
+        return {
+          pa: `${mobile}@upi`,
+          display: `Mobile: +91 ${mobile}`
+        };
+      }
+
+      if (activeMode === "aadhaar") {
+        const aadhaar = (aadhaarInput?.value || "").replace(/\D/g, "");
+        if (aadhaar.length !== 12) {
+          return { error: "Enter 12-digit Aadhaar number" };
+        }
+        return {
+          pa: `${aadhaar}@aadhaar.npci`,
+          display: `Aadhaar: [Aadhaar Redacted]`
+        };
+      }
+
+      return { error: "Enter payment details" };
+    }
+
+    function update() {
+      const resolved = resolvePayeeAddress();
+
+      if (resolved.error) {
         qrCanvas = null;
-        outputBox.innerHTML = `<p class="qr-placeholder">Enter valid UPI ID (e.g. name@okicici)</p>`;
+        currentUpiUrl = "";
+        currentDisplayId = "";
+        outputBox.innerHTML = `<p class="qr-placeholder">${resolved.error}</p>`;
         downloadBtn.disabled = true;
         if (shareBtn) shareBtn.disabled = true;
         if (standeeBtn) standeeBtn.disabled = true;
+        if (uriWrap) uriWrap.classList.add("hidden");
         return;
       }
 
+      const pn = (nameInput?.value || "").trim();
+      const am = (amountInput?.value || "").trim();
+      const tn = (noteInput?.value || "").trim();
+
       const params = new URLSearchParams();
-      params.set("pa", pa);
+      params.set("pa", resolved.pa);
       params.set("pn", pn || "Merchant");
       params.set("cu", "INR");
       if (am && Number(am) > 0) params.set("am", Number(am).toFixed(2));
       if (tn) params.set("tn", tn);
 
-      renderQR(`upi://pay?${params.toString()}`, (c) => (qrCanvas = c));
-    };
+      currentUpiUrl = `upi://pay?${params.toString()}`;
+      currentDisplayId = resolved.display;
 
-    [upi, name, amount, note].forEach((el) => el.addEventListener("input", update));
+      if (uriWrap && uriText) {
+        uriText.textContent = currentUpiUrl;
+        uriWrap.classList.remove("hidden");
+      }
+
+      renderQR(currentUpiUrl, (c) => (qrCanvas = c));
+    }
+
+    modeTabs.forEach((tab) => {
+      tab.addEventListener("click", () => {
+        activeMode = tab.dataset.mode;
+        modeTabs.forEach((t) => t.classList.toggle("active", t === tab));
+        Object.keys(modePanels).forEach((key) => {
+          if (modePanels[key]) {
+            modePanels[key].classList.toggle("hidden", key !== activeMode);
+          }
+        });
+        update();
+      });
+    });
+
+    if (copyUriBtn) {
+      copyUriBtn.onclick = async () => {
+        if (!currentUpiUrl) return;
+        try {
+          await navigator.clipboard.writeText(currentUpiUrl);
+          copyUriBtn.textContent = "Copied!";
+          setTimeout(() => (copyUriBtn.textContent = "Copy Link"), 1800);
+        } catch (e) {}
+      };
+    }
+
+    [upiInput, bankAccInput, bankIfscInput, mobileInput, aadhaarInput, nameInput, amountInput, noteInput]
+      .filter(Boolean)
+      .forEach((el) => el.addEventListener("input", update));
+
     if (fgInput) fgInput.addEventListener("input", update);
     if (bgInput) bgInput.addEventListener("input", update);
+
     attachExportHandlers(() => qrCanvas, "upi_payment", "Pay via UPI");
 
     if (standeeBtn) {
       standeeBtn.onclick = () => {
         if (!qrCanvas) return;
+
         const card = document.createElement("canvas");
         card.width = 900;
         card.height = 1280;
         const ctx = card.getContext("2d");
 
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, card.width, card.height);
-
-        ctx.fillStyle = "#0b0f19";
-        ctx.fillRect(0, 0, card.width, 210);
-
-        ctx.fillStyle = "#ffffff";
-        ctx.font = "bold 54px sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText("SCAN & PAY VIA UPI", card.width / 2, 105);
-
-        ctx.fillStyle = "#4d9fff";
-        ctx.font = "600 30px sans-serif";
-        ctx.fillText("GPay  •  PhonePe  •  Paytm  •  BHIM", card.width / 2, 165);
-
-        const merchant = name.value.trim() || "Accepted Here";
-        ctx.fillStyle = "#0f172a";
-        ctx.font = "bold 48px sans-serif";
-        ctx.fillText(merchant, card.width / 2, 300);
-
-        ctx.drawImage(qrCanvas, 175, 350, 550, 550);
-
-        ctx.fillStyle = "#334155";
-        ctx.font = "600 34px monospace";
-        ctx.fillText(`UPI ID: ${upi.value.trim()}`, card.width / 2, 975);
-
-        if (amount.value.trim() && Number(amount.value) > 0) {
-          ctx.fillStyle = "#16a34a";
-          ctx.font = "bold 46px sans-serif";
-          ctx.fillText(`Amount: ₹${Number(amount.value).toFixed(2)}`, card.width / 2, 1055);
+        function roundRect(x, y, w, h, r) {
+          ctx.beginPath();
+          ctx.moveTo(x + r, y);
+          ctx.lineTo(x + w - r, y);
+          ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+          ctx.lineTo(x + w, y + h - r);
+          ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+          ctx.lineTo(x + r, y + h);
+          ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+          ctx.lineTo(x, y + r);
+          ctx.quadraticCurveTo(x, y, x + r, y);
+          ctx.closePath();
         }
 
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillRect(0, 0, card.width, card.height);
+
+        ctx.fillStyle = "#ffffff";
+        roundRect(40, 40, card.width - 80, card.height - 80, 36);
+        ctx.fill();
+        ctx.strokeStyle = "#e2e8f0";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.fillStyle = "#2563eb";
+        roundRect(40, 40, card.width - 80, 18, 9);
+        ctx.fill();
+
+        ctx.fillStyle = "#64748b";
+        ctx.font = "600 24px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("SCAN & PAY WITH ANY UPI APP", card.width / 2, 130);
+
+        const merchant = (nameInput?.value || "").trim() || "Merchant Payment";
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "700 48px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+        ctx.fillText(merchant, card.width / 2, 205);
+
+        const amountVal = amountInput?.value.trim();
+        let qrTopY = 265;
+        if (amountVal && Number(amountVal) > 0) {
+          const amtText = `₹${Number(amountVal).toFixed(2)}`;
+          ctx.font = "700 36px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+          const pillW = Math.max(240, ctx.measureText(amtText).width + 72);
+          const pillX = (card.width - pillW) / 2;
+
+          ctx.fillStyle = "#ecfdf5";
+          roundRect(pillX, 232, pillW, 64, 32);
+          ctx.fill();
+          ctx.strokeStyle = "#a7f3d0";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          ctx.fillStyle = "#047857";
+          ctx.fillText(amtText, card.width / 2, 277);
+          qrTopY = 330;
+        }
+
+        const qrBoxSize = 540;
+        const qrBoxX = (card.width - qrBoxSize) / 2;
+        ctx.fillStyle = "#ffffff";
+        roundRect(qrBoxX, qrTopY, qrBoxSize, qrBoxSize, 28);
+        ctx.fill();
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        const qrPadding = 32;
+        ctx.drawImage(
+          qrCanvas,
+          qrBoxX + qrPadding,
+          qrTopY + qrPadding,
+          qrBoxSize - qrPadding * 2,
+          qrBoxSize - qrPadding * 2
+        );
+
+        const idY = qrTopY + qrBoxSize + 68;
+        ctx.fillStyle = "#1e293b";
+        ctx.font = "600 28px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillText(currentDisplayId, card.width / 2, idY);
+
+        const noteVal = (noteInput?.value || "").trim();
+        if (noteVal) {
+          ctx.fillStyle = "#64748b";
+          ctx.font = "500 24px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+          ctx.fillText(noteVal, card.width / 2, idY + 42);
+        }
+
+        const appsY = 1045;
+        ctx.strokeStyle = "#e2e8f0";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(140, appsY - 46);
+        ctx.lineTo(card.width - 140, appsY - 46);
+        ctx.stroke();
+
+        const apps = ["GPay", "PhonePe", "Paytm", "BHIM", "Amazon Pay"];
+        ctx.font = "600 21px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+        const gap = 14;
+        const chipWidths = apps.map((a) => ctx.measureText(a).width + 32);
+        const totalW = chipWidths.reduce((sum, w) => sum + w, 0) + gap * (apps.length - 1);
+        let curX = (card.width - totalW) / 2;
+
+        apps.forEach((app, i) => {
+          const w = chipWidths[i];
+          ctx.fillStyle = "#f1f5f9";
+          roundRect(curX, appsY - 22, w, 46, 23);
+          ctx.fill();
+          ctx.fillStyle = "#334155";
+          ctx.fillText(app, curX + w / 2, appsY + 8);
+          curX += w + gap;
+        });
+
         ctx.fillStyle = "#94a3b8";
-        ctx.font = "26px sans-serif";
-        ctx.fillText("Powered by Qscan.in — 100% Free & Private", card.width / 2, 1210);
+        ctx.font = "500 22px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+        ctx.fillText("Created with qscan.in", card.width / 2, 1175);
 
         const link = document.createElement("a");
-        link.download = `upi_standee_${upi.value.trim()}.png`;
+        link.download = "upi_card_qscan.png";
         link.href = card.toDataURL("image/png");
         link.click();
       };
