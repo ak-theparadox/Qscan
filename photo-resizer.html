@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f19" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/img/logo.png" />
+  <link rel="apple-touch-icon" href="/assets/img/logo.png" />
+
+  <title>Exact-KB Photo &amp; Signature Resizer Online | Qscan</title>
+  <meta
+    name="description"
+    content="Free online exam photo and signature resizer. Compress to exact KB (10KB, 20KB, 50KB, 100KB) for SSC, UPSC, IBPS, and JEE/NEET forms. Whiten signature paper background locally in your browser."
+  />
+  <link rel="canonical" href="https://qscan.in/photo-resizer.html" />
+  <link rel="stylesheet" href="/assets/css/style.css" />
+
+  <style>
+    .resizer-wrap {
+      max-width: 960px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 768px) {
+      .resizer-wrap {
+        grid-template-columns: 1fr;
+      }
+    }
+    .panel {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 20px;
+      color: #0f172a;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+    }
+    .drop-zone {
+      border: 2px dashed #94a3b8;
+      border-radius: 12px;
+      padding: 28px 16px;
+      text-align: center;
+      cursor: pointer;
+      background: #f8fafc;
+      transition: border-color 0.2s, background 0.2s;
+      margin-bottom: 16px;
+    }
+    .drop-zone:hover,
+    .drop-zone.dragover {
+      border-color: #2563eb;
+      background: #eff6ff;
+    }
+    .drop-zone p {
+      margin: 6px 0 0;
+      font-size: 0.9rem;
+      color: #475569;
+    }
+    .preset-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 10px 0 16px;
+    }
+    .preset-btn {
+      padding: 7px 12px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: #f1f5f9;
+      color: #1e293b;
+      cursor: pointer;
+    }
+    .preset-btn.active {
+      background: #2563eb;
+      border-color: #2563eb;
+      color: #ffffff;
+    }
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .field label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 4px;
+    }
+    .field input[type="number"],
+    .field input[type="range"] {
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .field input[type="number"] {
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.95rem;
+    }
+    .toggle-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      margin-bottom: 12px;
+      cursor: pointer;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: #1e293b;
+    }
+    .toggle-box input {
+      width: 18px;
+      height: 18px;
+      accent-color: #2563eb;
+    }
+    .preview-stage {
+      min-height: 260px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding: 12px;
+    }
+    .preview-stage img {
+      max-width: 100%;
+      max-height: 300px;
+      border-radius: 6px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+    }
+    .status-badge {
+      margin-top: 12px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      text-align: center;
+      background: #f1f5f9;
+      color: #334155;
+    }
+    .status-badge.ok {
+      background: #ecfdf5;
+      color: #047857;
+      border: 1px solid #a7f3d0;
+    }
+    .status-badge.warn {
+      background: #fef2f2;
+      color: #b91c1c;
+      border: 1px solid #fecaca;
+    }
+    .action-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .action-row button {
+      flex: 1;
+      padding: 11px 14px;
+      border: none;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+    #download-jpg {
+      background: #2563eb;
+      color: #ffffff;
+    }
+    #download-jpg:disabled {
+      background: #94a3b8;
+      cursor: not-allowed;
+    }
+    #reset-btn {
+      background: #e2e8f0;
+      color: #1e293b;
+      flex: 0 0 auto;
+    }
+  </style>
+</head>
+<body>
+  <header class="top-bar">
+    <div class="brand">
+      <span class="brand-text">Qscan</span>
+    </div>
+    <nav aria-label="Main navigation">
+      <a href="/tools.html" class="nav-link active">Tools</a>
+      <a href="/" class="nav-link">Scan</a>
+      <a href="/generator.html" class="nav-link">Generate</a>
+    </nav>
+  </header>
+
+  <main class="main">
+    <section class="hero">
+      <h1>Exact-KB Photo &amp; Signature Resizer</h1>
+      <p class="hero-sub">
+        Resize &amp; compress photos/signatures for SSC, UPSC, IBPS, and JEE/NEET forms.
+        100% private — your image never leaves your device.
+      </p>
+    </section>
+
+    <section class="resizer-wrap" aria-label="Exact-KB Photo Resizer">
+      <!-- Controls Column -->
+      <div class="panel">
+        <div id="drop-zone" class="drop-zone" tabindex="0">
+          <strong>Click to upload photo or signature</strong>
+          <p>or drag &amp; drop a JPG, PNG, or WebP image</p>
+          <input type="file" id="img-input" accept="image/*" hidden />
+        </div>
+
+        <label style="font-size:0.8rem;font-weight:700;color:#334155;">Quick Exam Presets</label>
+        <div class="preset-grid">
+          <button type="button" class="preset-btn active" data-kb="20" data-w="236" data-h="79" data-whiten="1">
+            SSC Signature (≤20 KB)
+          </button>
+          <button type="button" class="preset-btn" data-kb="50" data-w="200" data-h="230" data-whiten="0">
+            IBPS / JEE Photo (≤50 KB)
+          </button>
+          <button type="button" class="preset-btn" data-kb="100" data-w="450" data-h="300" data-whiten="1">
+            UPSC Triple Sign (≤100 KB)
+          </button>
+          <button type="button" class="preset-btn" data-kb="200" data-w="550" data-h="550" data-whiten="0">
+            UPSC Photo (≤200 KB)
+          </button>
+          <button type="button" class="preset-btn" data-kb="30" data-w="" data-h="" data-whiten="0">
+            Custom KB
+          </button>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="target-kb">Max File Size (KB)</label>
+            <input type="number" id="target-kb" min="5" max="2000" value="20" />
+          </div>
+          <div class="field">
+            <label for="quality-note">Output Format</label>
+            <input type="number" disabled placeholder="JPEG (.jpg)" style="background:#f1f5f9;" />
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="out-width">Width (px, optional)</label>
+            <input type="number" id="out-width" min="50" max="3000" value="236" placeholder="Auto" />
+          </div>
+          <div class="field">
+            <label for="out-height">Height (px, optional)</label>
+            <input type="number" id="out-height" min="30" max="3000" value="79" placeholder="Auto" />
+          </div>
+        </div>
+
+        <label class="toggle-box" for="whiten-toggle">
+          <input type="checkbox" id="whiten-toggle" checked />
+          <span>Whiten Paper Background (Best for Signatures)</span>
+        </label>
+
+        <div class="field" id="threshold-wrap">
+          <label for="whiten-level">Paper Cleanup Strength: <span id="threshold-val">180</span></label>
+          <input type="range" id="whiten-level" min="110" max="240" value="180" />
+        </div>
+      </div>
+
+      <!-- Preview Column -->
+      <div class="panel">
+        <div class="preview-stage" id="preview-stage">
+          <span style="color:#64748b;font-size:0.9rem;">Upload an image to see live preview</span>
+        </div>
+
+        <div id="status-badge" class="status-badge">
+          Waiting for image...
+        </div>
+
+        <div class="action-row">
+          <button type="button" id="download-jpg" disabled>Download JPG</button>
+          <button type="button" id="reset-btn">Reset</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>© Qscan — Free QR Code Scanner &amp; Document Tools</p>
+  </footer>
+
+  <script>
+    const dropZone = document.getElementById("drop-zone");
+    const imgInput = document.getElementById("img-input");
+    const presetBtns = document.querySelectorAll(".preset-btn");
+    const targetKbInput = document.getElementById("target-kb");
+    const widthInput = document.getElementById("out-width");
+    const heightInput = document.getElementById("out-height");
+    const whitenToggle = document.getElementById("whiten-toggle");
+    const whitenLevel = document.getElementById("whiten-level");
+    const thresholdWrap = document.getElementById("threshold-wrap");
+    const thresholdVal = document.getElementById("threshold-val");
+    const previewStage = document.getElementById("preview-stage");
+    const statusBadge = document.getElementById("status-badge");
+    const downloadBtn = document.getElementById("download-jpg");
+    const resetBtn = document.getElementById("reset-btn");
+
+    let loadedImg = null;
+    let outputDataUrl = "";
+    let outputBlobSize = 0;
+
+    function updateThresholdVisibility() {
+      thresholdWrap.style.display = whitenToggle.checked ? "block" : "none";
+      thresholdVal.textContent = whitenLevel.value;
+    }
+
+    function applyPaperCleanup(ctx, w, h, threshold) {
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const d = imgData.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        if (gray >= threshold) {
+          // Turn light grey paper into pure white
+          d[i] = 255;
+          d[i + 1] = 255;
+          d[i + 2] = 255;
+        } else {
+          // Darken ink slightly for crispness
+          const factor = 0.65;
+          d[i] = Math.max(0, Math.round(gray * factor));
+          d[i + 1] = Math.max(0, Math.round(gray * factor));
+          d[i + 2] = Math.max(0, Math.round(gray * factor));
+        }
+      }
+      ctx.putImageData(imgData, 0, 0);
+    }
+
+    function processImage() {
+      if (!loadedImg) return;
+
+      const maxKb = Math.max(5, Number(targetKbInput.value) || 20);
+      const targetBytes = maxKb * 1024;
+
+      let outW = Number(widthInput.value) || 0;
+      let outH = Number(heightInput.value) || 0;
+
+      if (outW && !outH) {
+        outH = Math.round((loadedImg.height / loadedImg.width) * outW);
+      } else if (!outW && outH) {
+        outW = Math.round((loadedImg.width / loadedImg.height) * outH);
+      } else if (!outW && !outH) {
+        outW = loadedImg.width;
+        outH = loadedImg.height;
+      }
+
+      const canvas = document.createElement("canvas");
+      canvas.width = outW;
+      canvas.height = outH;
+      const ctx = canvas.getContext("2d");
+
+      // White base so transparent PNGs become clean JPGs
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, outW, outH);
+      ctx.drawImage(loadedImg, 0, 0, outW, outH);
+
+      if (whitenToggle.checked) {
+        applyPaperCleanup(ctx, outW, outH, Number(whitenLevel.value));
+      }
+
+      // Binary search JPEG quality to hit under target KB while preserving sharpness
+      let minQ = 0.1;
+      let maxQ = 0.96;
+      let bestUrl = "";
+      let bestBytes = Infinity;
+
+      for (let step = 0; step < 8; step++) {
+        const midQ = (minQ + maxQ) / 2;
+        const url = canvas.toDataURL("image/jpeg", midQ);
+        const bytes = Math.round((url.length - 23) * 0.75);
+
+        if (bytes <= targetBytes) {
+          bestUrl = url;
+          bestBytes = bytes;
+          minQ = midQ;
+        } else {
+          maxQ = midQ;
+        }
+      }
+
+      if (!bestUrl) {
+        bestUrl = canvas.toDataURL("image/jpeg", 0.1);
+        bestBytes = Math.round((bestUrl.length - 23) * 0.75);
+      }
+
+      outputDataUrl = bestUrl;
+      outputBlobSize = bestBytes;
+      const kbStr = (bestBytes / 1024).toFixed(1);
+
+      previewStage.innerHTML = `<img src="${bestUrl}" alt="Resized preview" />`;
+      downloadBtn.disabled = false;
+
+      if (bestBytes <= targetBytes) {
+        statusBadge.className = "status-badge ok";
+        statusBadge.textContent = `Ready • ${kbStr} KB (target ≤${maxKb} KB) • ${outW}×${outH} px`;
+      } else {
+        statusBadge.className = "status-badge warn";
+        statusBadge.textContent = `Minimum reached: ${kbStr} KB (try smaller Width/Height)`;
+      }
+    }
+
+    function loadFile(file) {
+      if (!file || !file.type.startsWith("image/")) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          loadedImg = img;
+          processImage();
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    dropZone.onclick = () => imgInput.click();
+    imgInput.onchange = (e) => loadFile(e.target.files[0]);
+
+    dropZone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropZone.classList.add("dragover");
+    });
+    dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragover"));
+    dropZone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropZone.classList.remove("dragover");
+      loadFile(e.dataTransfer.files[0]);
+    });
+
+    presetBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        presetBtns.forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        targetKbInput.value = btn.dataset.kb;
+        widthInput.value = btn.dataset.w;
+        heightInput.value = btn.dataset.h;
+        whitenToggle.checked = btn.dataset.whiten === "1";
+        updateThresholdVisibility();
+        processImage();
+      });
+    });
+
+    [targetKbInput, widthInput, heightInput].forEach((el) =>
+      el.addEventListener("input", processImage)
+    );
+    whitenToggle.addEventListener("change", () => {
+      updateThresholdVisibility();
+      processImage();
+    });
+    whitenLevel.addEventListener("input", () => {
+      thresholdVal.textContent = whitenLevel.value;
+      processImage();
+    });
+
+    downloadBtn.onclick = () => {
+      if (!outputDataUrl) return;
+      const kbTag = Math.round(outputBlobSize / 1024);
+      const a = document.createElement("a");
+      a.download = `qscan_${kbTag}kb.jpg`;
+      a.href = outputDataUrl;
+      a.click();
+    };
+
+    resetBtn.onclick = () => {
+      loadedImg = null;
+      outputDataUrl = "";
+      imgInput.value = "";
+      previewStage.innerHTML = `<span style="color:#64748b;font-size:0.9rem;">Upload an image to see live preview</span>`;
+      statusBadge.className = "status-badge";
+      statusBadge.textContent = "Waiting for image...";
+      downloadBtn.disabled = true;
+    };
+
+    updateThresholdVisibility();
+  </script>
+</body>
+</html>
