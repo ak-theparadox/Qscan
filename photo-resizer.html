@@ -10,7 +10,7 @@
   <title>Photo &amp; Signature Resizer (Exact KB) | Qscan</title>
   <meta
     name="description"
-    content="Free online exam photo and signature resizer. Compress to exact KB (20KB, 50KB, 100KB) for SSC, UPSC, IBPS, and JEE/NEET forms privately in your browser."
+    content="Free online photo and signature resizer. Compress images to exact KB (20KB, 50KB, 100KB, 200KB) and whiten paper backgrounds privately in your browser."
   />
   <link rel="canonical" href="https://qscan.in/photo-resizer.html" />
   <link rel="stylesheet" href="/assets/css/style.css" />
@@ -240,7 +240,7 @@
     <section class="hero">
       <h1>Photo &amp; Signature Resizer</h1>
       <p class="hero-sub">
-        Resize to exact KB for exam forms. Runs privately on your device.
+        Resize and compress to exact KB. Runs privately on your device.
       </p>
     </section>
 
@@ -252,25 +252,25 @@
           <input type="file" id="img-input" accept="image/*" hidden />
         </div>
 
-        <span class="section-label">Exam Preset</span>
+        <span class="section-label">Target Size</span>
         <div class="preset-pills">
-          <button type="button" class="preset-btn active" data-kb="20" data-w="236" data-h="79" data-whiten="1">
-            SSC Sign ≤20KB
+          <button type="button" class="preset-btn active" data-kb="20" data-w="" data-h="" data-whiten="0">
+            ≤20 KB
           </button>
-          <button type="button" class="preset-btn" data-kb="50" data-w="200" data-h="230" data-whiten="0">
-            IBPS / JEE Photo ≤50KB
+          <button type="button" class="preset-btn" data-kb="50" data-w="" data-h="" data-whiten="0">
+            ≤50 KB
           </button>
-          <button type="button" class="preset-btn" data-kb="100" data-w="450" data-h="300" data-whiten="1">
-            UPSC Sign ≤100KB
+          <button type="button" class="preset-btn" data-kb="100" data-w="" data-h="" data-whiten="0">
+            ≤100 KB
           </button>
-          <button type="button" class="preset-btn" data-kb="200" data-w="550" data-h="550" data-whiten="0">
-            UPSC Photo ≤200KB
+          <button type="button" class="preset-btn" data-kb="200" data-w="" data-h="" data-whiten="0">
+            ≤200 KB
           </button>
         </div>
 
         <label class="clean-toggle" for="whiten-toggle">
           <span>Whiten paper background (for signatures)</span>
-          <input type="checkbox" id="whiten-toggle" checked />
+          <input type="checkbox" id="whiten-toggle" />
         </label>
 
         <details class="advanced-box">
@@ -282,11 +282,11 @@
             </div>
             <div class="adv-field">
               <label for="out-width">Width (px)</label>
-              <input type="number" id="out-width" min="40" max="3000" value="236" placeholder="Auto" />
+              <input type="number" id="out-width" min="40" max="3000" value="" placeholder="Auto" />
             </div>
             <div class="adv-field">
               <label for="out-height">Height (px)</label>
-              <input type="number" id="out-height" min="30" max="3000" value="79" placeholder="Auto" />
+              <input type="number" id="out-height" min="30" max="3000" value="" placeholder="Auto" />
             </div>
           </div>
           <div class="slider-row" id="threshold-wrap">
