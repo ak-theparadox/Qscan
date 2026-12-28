@@ -737,22 +737,41 @@ document.addEventListener("DOMContentLoaded", () => {
 
     startScanner();
 
-    if (torchBtn) {
+        if (torchBtn) {
       torchBtn.onclick = async () => {
         if (!qrScanner || !qrScanner.isScanning) return;
+
         try {
-          const track = qrScanner.getRunningTrack();
-          const caps = track?.getCapabilities ? track.getCapabilities() : {};
+          const videoEl = document.querySelector("#preview video");
+          const track =
+            qrScanner.getRunningTrack?.() ||
+            videoEl?.srcObject?.getVideoTracks?.()[0];
+
+          if (!track) {
+            torchBtn.textContent = "⚠️ No Cam";
+            setTimeout(() => (torchBtn.textContent = "🔦"), 1500);
+            return;
+          }
+
+          const caps = track.getCapabilities ? track.getCapabilities() : {};
           if (!caps.torch) {
             torchBtn.textContent = "⚠️ No Flash";
             setTimeout(() => (torchBtn.textContent = "🔦"), 1500);
             return;
           }
-          torchOn = !torchOn;
-          await track.applyConstraints({ advanced: [{ torch: torchOn }] });
+
+          const nextState = !torchOn;
+          await track.applyConstraints({
+            advanced: [{ torch: nextState }]
+          });
+
+          torchOn = nextState;
           torchBtn.textContent = torchOn ? "💡 On" : "🔦";
         } catch (err) {
           torchOn = false;
+          torchBtn.textContent = "⚠️ Failed";
+          setTimeout(() => (torchBtn.textContent = "🔦"), 1500);
+          console.warn("Torch error:", err);
         }
       };
     }
